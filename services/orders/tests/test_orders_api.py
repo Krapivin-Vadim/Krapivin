@@ -1,6 +1,8 @@
 """Тесты запросов к сервису заказов."""
 
 import pytest
+import httpx
+from orders.config import settings
 
 
 def test_create_order_returns_201(client, order_payload):
@@ -123,3 +125,48 @@ def test_read_missing_order_returns_404(client):
 
     assert response.status_code == 404
     assert "99999" in response.json()["detail"]
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        httpx.ConnectError("нет соединения"),
+        httpx.ConnectTimeout("не дождались соединения"),
+        httpx.ReadTimeout("сосед молчит"),
+    ],
+)
+def test_silent_accounts_service_returns_503(client, order_payload, monkeypatch, error):
+    def broken_get(url, **kwargs):
+        raise error
+
+    monkeypatch.setattr("orders.accounts_client.httpx.get", broken_get)
+
+    response = client.post("/orders", json=order_payload)
+
+    assert response.status_code == 503
+    assert "не отвечает" in response.json()["detail"]
+
+
+def test_order_is_not_saved_when_accounts_service_is_silent(client, order_payload, monkeypatch):
+    def broken_get(url, **kwargs):
+        raise httpx.ConnectError("нет соединения")
+
+    monkeypatch.setattr("orders.accounts_client.httpx.get", broken_get)
+    client.post("/orders", json=order_payload)
+
+    response = client.get("/orders", params={"account_id": order_payload["account_id"]})
+
+    assert response.json() == []
+
+
+def test_accounts_call_uses_timeout_from_settings(client, order_payload, monkeypatch):
+    seen = {}
+
+    def spy_get(url, **kwargs):
+        seen.update(kwargs)
+        return httpx.Response(200, json={}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr("orders.accounts_client.httpx.get", spy_get)
+
+    client.post("/orders", json=order_payload)
+
+    assert seen["timeout"] == settings.accounts_timeout_seconds
