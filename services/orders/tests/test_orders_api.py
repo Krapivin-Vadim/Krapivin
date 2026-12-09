@@ -103,6 +103,8 @@ def test_list_invalid_params_returns_422(client, params):
     response = client.get("/orders", params=params)
 
     assert response.status_code == 422
+
+
 def test_get_orders_returns_200(client, order_payload):
     created = client.post("/orders", json=order_payload).json()
 
