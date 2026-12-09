@@ -4,11 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from orders.accounts_client import ensure_account_exists
 from orders.db import get_session
 from orders.models import Order
 from orders.schemas import OrderCreate, OrderRead
-
-from orders.accounts_client import ensure_account_exists
 
 router = APIRouter(prefix="/orders", tags=["Заказы"])
 

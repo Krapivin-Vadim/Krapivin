@@ -1,7 +1,8 @@
 """Тесты запросов к сервису заказов."""
 
-import pytest
 import httpx
+import pytest
+
 from orders.config import settings
 
 
@@ -125,6 +126,7 @@ def test_read_missing_order_returns_404(client):
 
     assert response.status_code == 404
     assert "99999" in response.json()["detail"]
+
 
 @pytest.mark.parametrize(
     "error",

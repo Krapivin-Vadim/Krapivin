@@ -1,3 +1,4 @@
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -6,7 +7,7 @@ from sqlalchemy.pool import StaticPool
 
 from orders.db import Base, get_session
 from orders.main import app
-import httpx
+
 
 @pytest.fixture
 def client():
@@ -32,6 +33,7 @@ def client():
 @pytest.fixture
 def order_payload():
     return {"account_id": 1, "item": "Ноутбук", "quantity": 2}
+
 
 @pytest.fixture(autouse=True)
 def accounts_stub(monkeypatch):
