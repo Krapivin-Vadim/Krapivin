@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from orders.db import get_session
@@ -9,6 +10,16 @@ from orders.models import Order
 from orders.schemas import OrderCreate, OrderRead
 
 router = APIRouter(prefix="/orders", tags=["Заказы"])
+
+
+def _get_or_404(session: Session, order_id: int) -> Order:
+    order = session.get(Order, order_id)
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Заказ {order_id} не найден",
+        )
+    return order
 
 
 @router.post(
@@ -40,3 +51,6 @@ def list_orders(
         .offset(offset)
     )
     return list(session.scalars(stmt))
+@router.get("/{order_id}", response_model=OrderRead, summary="Получить заказ")
+def get_order(order_id: int, session: Session = Depends(get_session)) -> Order:
+    return _get_or_404(session, order_id)
