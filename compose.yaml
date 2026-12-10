@@ -44,5 +44,24 @@ services:
     ports:
       - "8002:8000"
 
+  minio:
+#    build:
+#      context: ./minio-image
+    image: praktikum-minio:2025-04-22
+    container_name: praktikum-state
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    env_file:
+      - .env
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY}
+    volumes:
+      - praktikum-state-data:/data
+    command: server /data --console-address ":9001"
+
 volumes:
   pgdata:
+  praktikum-state-data:

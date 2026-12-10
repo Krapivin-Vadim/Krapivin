@@ -91,14 +91,14 @@ jobs:
 
   publish:
     name: Публикация образа
-    needs: [lint, tests, docker]
-    if: github.ref == 'refs/head/main'
+    needs: [lint, tests, docker, secrets-scan]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       packages: write
     steps:
-      - uses: actions/checkout@4
-      - uses: docker/login-action@3
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
