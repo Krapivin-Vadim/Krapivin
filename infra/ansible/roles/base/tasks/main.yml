@@ -15,6 +15,33 @@
 #   ansible.builtin.user     пользователи
 #   ansible.posix.authorized_key   ключи доступа
 
-- name: Заглушка, чтобы сценарий запускался до того, как вы его напишете
-  ansible.builtin.debug:
-    msg: "Роль base пока пустая."
+#- name: Заглушка, чтобы сценарий запускался до того, как вы его напишете
+#  ansible.builtin.debug:
+#    msg: "Роль base пока пустая."
+
+- name: Обновить список пакетов
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Установить системные зависимости
+  ansible.builtin.apt:
+    name:
+      - python3-venv
+      - python3-pip
+      - supervisor
+    state: present
+
+- name: Создать каталог приложения
+  ansible.builtin.file:
+    path: /opt/orders
+    state: directory
+    owner: deploy
+    group: deploy
+    mode: '0755'
+
+- name: Добавить открытый SSH-ключ
+  ansible.posix.authorized_key:
+    user: deploy
+    key: "{{ lookup('ansible.builtin.file', '/root/.ssh/id_ed25519.pub') }}"
+    state: present
