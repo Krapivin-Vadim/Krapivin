@@ -30,3 +30,4 @@ class HealthRead(BaseModel):
 
     status: str
     service: str
+    version: str

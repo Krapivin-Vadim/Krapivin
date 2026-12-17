@@ -4,6 +4,8 @@
     uvicorn orders.main:app --reload --port 8002
 """
 
+from importlib.metadata import version
+
 from fastapi import FastAPI
 
 from orders.api import router
@@ -21,4 +23,4 @@ app.include_router(router)
 
 @app.get("/health", response_model=HealthRead, tags=["Служебное"], summary="Жив ли сервис")
 def health() -> HealthRead:
-    return HealthRead(status="ok", service=settings.service_name)
+    return HealthRead(status="ok", service=settings.service_name, version=version("orders"))
