@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+
+      - name: Установить Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Проверить номер версии
+        run: |
+          python - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+          config = Path("services/orders/pyproject.toml")
+          version = tomllib.loads(config.read_text())["project"]["version"]
+          assert os.environ["GITHUB_REF_NAME"] == f"v{version}", (
+              f"Метка {os.environ['GITHUB_REF_NAME']} не совпадает с версией пакета v{version}"
+          )
+          PY
+
+      - name: Установить зависимости для тестов
+        run: |
+          python -m pip install --upgrade pip
+          # Подстройте под свой pyproject.toml (например, extras [dev])
+          python -m pip install ./services/orders pytest httpx
+
+      - name: Выполнить тесты
+        run: python -m pytest services/orders
+
+      - name: Собрать пакет
+        run: |
+          python -m pip install build
+          python -m build --wheel --outdir dist services/orders
+
+      - name: Проверить имя собранного wheel
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          test -f "dist/orders-${VERSION}-py3-none-any.whl"
+          ls -l dist
+
+      - name: Проверить версию в установленном wheel
+        run: |
+          python -m venv /tmp/check-venv
+          /tmp/check-venv/bin/pip install dist/*.whl
+          /tmp/check-venv/bin/python - <<'PY'
+          import os
+          from importlib.metadata import version
+          expected = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          actual = version("orders")
+          assert actual == expected, f"{actual} != {expected}"
+          PY
+
+      - name: Вычислить SHA256SUMS
+        run: |
+          cd dist
+          sha256sum *.whl > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Опубликовать релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/*.whl dist/SHA256SUMS \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Orders ${GITHUB_REF_NAME}" \
+            --verify-tag
