@@ -35,10 +35,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           # Подстройте под свой pyproject.toml (например, extras [dev])
-          python -m pip install ./services/orders pytest httpx
+          python -m pip install ./services/orders pytest pytest-cov httpx
 
       - name: Выполнить тесты
-        run: python -m pytest services/orders
+        run: >-
+          python -m pytest services/orders
+          -o addopts=""
+          --cov=orders --cov-report=term --cov-fail-under=80
 
       - name: Собрать пакет
         run: |
