@@ -1,26 +1,41 @@
-- name: Скопировать wheel-пакет приложения на сервер
-  ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../dist/orders-0.1.0-py3-none-any.whl"
-    dest: /opt/orders/orders-0.1.0-py3-none-any.whl
+---
+- name: Проверить обязательные параметры
+  ansible.builtin.assert:
+    that:
+      - version is defined
+      - release_repository is defined
+      - release_checksum is defined
+      - release_checksum is match('^sha256:[0-9a-f]{64}$')
+    fail_msg: "Нужны version=vX.Y.Z, release_repository=owner/repo и release_checksum=sha256:<64 hex>"
+
+- name: Создать каталог версии
+  ansible.builtin.file:
+    path: "{{ release_dir }}"
+    state: directory
+    owner: deploy
+    group: deploy
+    mode: '0755'
+
+# Контрольная сумма проверяется при загрузке: при несовпадении задача падает,
+# а current и работающая версия остаются нетронутыми.
+- name: Загрузить wheel из релиза и проверить SHA256
+  ansible.builtin.get_url:
+    url: "https://github.com/{{ release_repository }}/releases/download/{{ version }}/{{ wheel_name }}"
+    dest: "{{ release_dir }}/{{ wheel_name }}"
+    checksum: "{{ release_checksum }}"
     owner: deploy
     group: deploy
     mode: '0644'
 
-- name: Установить приложение в виртуальное окружение
+- name: Установить приложение в окружение этой версии
   ansible.builtin.pip:
-    name: /opt/orders/orders-0.1.0-py3-none-any.whl
-    virtualenv: /opt/orders/venv
+    name: "{{ release_dir }}/{{ wheel_name }}"
+    virtualenv: "{{ release_dir }}/venv"
     virtualenv_command: /usr/bin/python3 -m venv
     state: present
 
-- name: Создать файл конфигурации приложения
-  ansible.builtin.template:
-    src: .env.j2
-    dest: /opt/orders/.env
-    owner: deploy
-    group: deploy
-    mode: '0600'
-  notify: Перезапустить orders
+# Для карточки 4.4 здесь добавится команда миграции из нового окружения
+# (до переключения current).
 
 - name: Создать конфигурацию Supervisor
   ansible.builtin.template:
@@ -31,7 +46,16 @@
     mode: '0644'
   notify: Перезапустить orders
 
-- name: Выполнить ожидающие handlers
+- name: Переключить current на выбранную версию
+  ansible.builtin.file:
+    src: "{{ release_dir }}"
+    dest: "{{ orders_root }}/current"
+    state: link
+    owner: deploy
+    group: deploy
+  notify: Перезапустить orders
+
+- name: Применить обработчики сейчас
   ansible.builtin.meta: flush_handlers
 
 - name: Убедиться, что orders запущен
@@ -39,8 +63,16 @@
     name: orders
     state: started
 
-- name: Проверить доступность приложения
+- name: Дождаться работающей версии
   ansible.builtin.uri:
-    url: http://127.0.0.1:8000/health
-    method: GET
+    url: "http://127.0.0.1:{{ orders_port }}/health"
+    return_content: true
     status_code: 200
+    timeout: 3
+  register: health
+  until: >-
+    health.status == 200 and
+    (health.json.status | default('')) == 'ok' and
+    (health.json.version | default('')) == package_version
+  retries: 10
+  delay: 2

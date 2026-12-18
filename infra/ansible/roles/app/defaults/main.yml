@@ -1,0 +1,8 @@
+---
+# Параметры запуска:
+#   -e version=v0.1.0 -e release_repository=owner/repo -e release_checksum=sha256:<64 hex>
+orders_root: /opt/orders
+orders_port: 8000
+package_version: "{{ version | regex_replace('^v', '') }}"
+release_dir: "{{ orders_root }}/releases/{{ package_version }}"
+wheel_name: "orders-{{ package_version }}-py3-none-any.whl"
