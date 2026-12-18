@@ -54,6 +54,9 @@ jobs:
           test -f "dist/orders-${VERSION}-py3-none-any.whl"
           ls -l dist
 
+      - name: Проверить, что миграции попали в wheel
+        run: unzip -l dist/*.whl | grep -E 'orders/migrations/versions/0001_.*\.py'
+
       - name: Проверить версию в установленном wheel
         run: |
           python -m venv /tmp/check-venv

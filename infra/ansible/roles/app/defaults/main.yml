@@ -1,0 +1,14 @@
+---
+# Параметры запуска:
+#   -e version=v0.3.0 -e release_repository=owner/repo -e release_checksum=sha256:<64 hex>
+# Для версий с базой данных добавляется:
+#   -e "database_url=postgresql+psycopg://USER:PASSWORD@praktikum-db:5432/DBNAME"
+orders_root: /opt/orders
+orders_port: 8000
+package_version: "{{ version | regex_replace('^v', '') }}"
+release_dir: "{{ orders_root }}/releases/{{ package_version }}"
+wheel_name: "orders-{{ package_version }}-py3-none-any.whl"
+
+# Пустой database_url = шаги с базой пропускаются (откат на версии без неё).
+database_url: ""
+accounts_url: "http://localhost:8001"   # подставьте реальный адрес сервиса клиентов

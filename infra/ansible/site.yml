@@ -13,6 +13,8 @@
 - name: Настроить сервер под приложение
   hosts: app
   become: true
+  serial: 1
+  any_errors_fatal: true
 
   roles:
     - base   # пользователи, ключи доступа, системные зависимости
