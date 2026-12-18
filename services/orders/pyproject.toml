@@ -1,6 +1,6 @@
 [project]
 name = "orders"
-version = "0.2.0"
+version = "0.3.0"
 description = "Сервис заказов — заготовка, которую дописывают студенты"
 requires-python = ">=3.11"
 dependencies = [
@@ -12,8 +12,6 @@ dependencies = [
     "sqlalchemy>=2.0.36",
     "alembic>=1.14",
     "psycopg[binary]>=3.2"
-    # Когда дойдёте до хранения заказов в базе данных, добавьте сюда
-    # sqlalchemy, alembic и psycopg — так же, как это сделано в сервисе клиентов.
 ]
 
 [project.optional-dependencies]
@@ -27,5 +25,5 @@ dev = [
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = ["orders"]
+[tool.setuptools.packages.find]
+include = ["orders*"]

@@ -34,8 +34,46 @@
     virtualenv_command: /usr/bin/python3 -m venv
     state: present
 
-# Для карточки 4.4 здесь добавится команда миграции из нового окружения
-# (до переключения current).
+- name: Записать настройки приложения (.env)
+  ansible.builtin.template:
+    src: .env.j2
+    dest: "{{ orders_root }}/.env"
+    owner: deploy
+    group: deploy
+    mode: '0600'
+  when: database_url | length > 0
+  no_log: true
+  notify: Перезапустить orders
+
+# --- Миграции: после установки пакета, ДО переключения current ---------------
+
+- name: Проверить, есть ли в этой версии команда миграций
+  ansible.builtin.command:
+    argv:
+      - "{{ release_dir }}/venv/bin/python"
+      - -c
+      - "import importlib.util as u, sys; sys.exit(0 if u.find_spec('orders.migrate') else 1)"
+  register: has_migrations
+  changed_when: false
+  failed_when: false
+
+- name: Применить миграции (один раз на общую базу, с первого сервера)
+  ansible.builtin.command:
+    argv:
+      - "{{ release_dir }}/venv/bin/python"
+      - -m
+      - orders.migrate
+      - upgrade
+      - head
+    chdir: "{{ orders_root }}"
+  register: migration
+  changed_when: "'Running upgrade' in migration.stdout"
+  when:
+    - database_url | length > 0
+    - has_migrations.rc == 0
+    - inventory_hostname == groups['app'][0]
+
+# --- Переключение версии ---------------------------------------------------
 
 - name: Создать конфигурацию Supervisor
   ansible.builtin.template:
