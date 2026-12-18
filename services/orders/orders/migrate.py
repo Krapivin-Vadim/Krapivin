@@ -20,7 +20,7 @@ from orders.config import settings
 def make_config(url: str | None = None) -> Config:
     """Настройки Alembic собираются в коде: ini-файл в wheel не попадает."""
     url = url or settings.database_url
-    cfg = Config()
+    cfg = Config(stdout=sys.stdout)
     cfg.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
     # '%' в ini-значениях нужно удваивать (пароль в адресе может содержать '%')
     cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))

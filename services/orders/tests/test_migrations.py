@@ -1,29 +1,38 @@
+import pytest
 from alembic import command
 from sqlalchemy import create_engine, inspect, text
 
-from orders.migrate import make_config
+from orders.migrate import main, make_config
 
 OLD_COLUMNS = {"id", "account_id", "item", "quantity", "created_at"}
 
 
-def _url(tmp_path) -> str:
-    return f"sqlite:///{tmp_path / 'migrations.db'}"
+@pytest.fixture
+def db_url(tmp_path, monkeypatch):
+    """Временная SQLite-база; настройки приложения тоже смотрят на неё."""
+    url = f"sqlite:///{tmp_path / 'migrations.db'}"
+    monkeypatch.setattr("orders.migrate.settings.database_url", url)
+    return url
 
 
-def test_upgrade_head_creates_schema(tmp_path):
-    url = _url(tmp_path)
-    command.upgrade(make_config(url), "head")
+@pytest.fixture
+def engine(db_url):
+    engine = create_engine(db_url)
+    yield engine
+    engine.dispose()
 
-    columns = {c["name"] for c in inspect(create_engine(url)).get_columns("orders")}
+
+def test_upgrade_head_creates_schema(db_url, engine):
+    command.upgrade(make_config(db_url), "head")
+
+    columns = {c["name"] for c in inspect(engine).get_columns("orders")}
     assert OLD_COLUMNS | {"comment"} <= columns
 
 
-def test_previous_code_works_on_new_schema(tmp_path):
+def test_previous_code_works_on_new_schema(db_url, engine):
     """Старый код не знает про comment: вставка и чтение без него должны работать."""
-    url = _url(tmp_path)
-    command.upgrade(make_config(url), "head")
+    command.upgrade(make_config(db_url), "head")
 
-    engine = create_engine(url)
     with engine.begin() as conn:
         conn.execute(text("INSERT INTO orders (account_id, item, quantity) VALUES (1, 'x', 1)"))
         row = conn.execute(
@@ -32,13 +41,38 @@ def test_previous_code_works_on_new_schema(tmp_path):
     assert row.item == "x"
 
 
-def test_downgrade_to_base_removes_table(tmp_path):
-    url = _url(tmp_path)
-    cfg = make_config(url)
+def test_downgrade_to_base_removes_table(db_url, engine):
+    cfg = make_config(db_url)
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "base")
 
-    assert "orders" not in inspect(create_engine(url)).get_table_names()
+    assert "orders" not in inspect(engine).get_table_names()
+
+
+def test_version_table_is_separate_from_other_services(db_url, engine):
+    command.upgrade(make_config(db_url), "head")
+
+    tables = set(inspect(engine).get_table_names())
+    assert "alembic_version_orders" in tables
+    assert "alembic_version" not in tables
+
+
+def test_cli_upgrade_current_downgrade_stamp(db_url, engine, capsys):
+    main(["upgrade", "head"])
+    assert "comment" in {c["name"] for c in inspect(engine).get_columns("orders")}
+
+    main(["current"])
+    assert "0002" in capsys.readouterr().out
+
+    main(["downgrade", "0001"])
+    assert "comment" not in {c["name"] for c in inspect(engine).get_columns("orders")}
+
+    main(["stamp", "head"])
+
+
+def test_cli_downgrade_requires_revision(db_url):
+    with pytest.raises(SystemExit):
+        main(["downgrade"])
 
 
 def test_comment_is_optional_in_api(client, order_payload):
